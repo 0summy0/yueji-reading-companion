@@ -16,7 +16,6 @@ from .schemas import (
     SocraticFeedback,
     SocraticGenerate,
     SocraticQuestion,
-    SocraticRecommendation,
     SocraticReport,
     SocraticStart,
 )

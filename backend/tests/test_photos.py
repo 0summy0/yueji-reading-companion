@@ -1,18 +1,14 @@
 from __future__ import annotations
 
 import io
-import json
 import socket
-from typing import Any
 
 import httpx
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import ai
-from app.main import app
 from app.providers.base import ImageResult
 from conftest import import_txt
 

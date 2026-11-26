@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-import os
 import sqlite3
 from types import SimpleNamespace
 
@@ -13,6 +12,7 @@ from app import auth, db, library
 from app.auth import create_invite, rate_limiter, register_user
 from app.auth_cli import migrate_local_database
 from app.config import get_settings
+from app.main import app
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +20,6 @@ def reset_rate_limiter():
     rate_limiter._hits.clear()
     yield
     rate_limiter._hits.clear()
-from app.main import app
 
 
 def test_from_local_migration_uses_sqlite_backup_api(tmp_path, monkeypatch):

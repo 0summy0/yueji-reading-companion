@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from .config import Settings
-from .library import LOCAL_USER, get_book, new_id, utcnow
+from .library import LOCAL_USER, get_book, new_id, photo_owner_dir, utcnow
 from .schemas import NoteCreate, NoteUpdate, SessionCreate
 
 
@@ -158,6 +158,7 @@ def attach_context_photo(
     session_id: str,
     data: bytes,
     cloud_path: str | None = None,
+    owner_id: str = LOCAL_USER,
 ) -> dict[str, Any]:
     session = conn.execute(
         """SELECT s.id, b.id AS book_id
@@ -174,7 +175,7 @@ def attach_context_photo(
         if not re.fullmatch(r"users/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+", cloud_path) or ".." in cloud_path:
             raise HTTPException(400, "云端照片路径不合法")
     else:
-        path = settings.photo_dir / LOCAL_USER / "context" / f"{photo_id}.jpg"
+        path = photo_owner_dir(settings, owner_id) / "context" / f"{photo_id}.jpg"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         local_path = str(path)

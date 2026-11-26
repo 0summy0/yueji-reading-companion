@@ -12,6 +12,8 @@
     "test:backend": "node scripts/python.mjs -m pytest backend/tests -q",
     "test:frontend": "node scripts/frontend.mjs test",
     "test:e2e": "node scripts/e2e-with-servers.mjs",
+    "lint:backend": "node scripts/python.mjs -m ruff check backend",
+    "lint:frontend": "node scripts/frontend.mjs lint",
     "auth:invite": "node scripts/backend-python.mjs -m app.auth_cli invite --label \"同学试用\"",
     "auth:create-user": "node scripts/backend-python.mjs -m app.auth_cli create-user"
   },

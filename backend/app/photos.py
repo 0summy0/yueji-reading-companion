@@ -215,6 +215,7 @@ def create_location_attempt(
     book_id: str,
     data: bytes,
     cloud_path: str | None = None,
+    owner_id: str = LOCAL_USER,
 ) -> dict[str, Any]:
     book = library.get_book(conn, book_id)
     sanitized, width, height, image_kind = sanitize_photo(data)
@@ -230,7 +231,7 @@ def create_location_attempt(
             raise HTTPException(400, "云端照片路径不合法")
         retention_policy = "cloud_private"
     else:
-        photo_path: Path = settings.photo_dir / LOCAL_USER / f"{photo_id}.jpg"
+        photo_path: Path = library.photo_owner_dir(settings, owner_id) / f"{photo_id}.jpg"
         photo_path.parent.mkdir(parents=True, exist_ok=True)
         photo_path.write_bytes(sanitized)
         local_path = str(photo_path)

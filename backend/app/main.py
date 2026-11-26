@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -60,6 +60,23 @@ async def origin_guard(request: Request, call_next):
         except HTTPException as exc:
             return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
     return await call_next(request)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """基础浏览器安全响应头；CSP 只作用于前端静态页面，不影响 API JSON。"""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    if not request.url.path.startswith("/api/"):
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob: https:; connect-src 'self' https: wss:; "
+            "font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+        )
+    return response
 
 
 @app.exception_handler(BookImportError)
@@ -201,7 +218,7 @@ async def attach_context_photo(
     else:
         raise HTTPException(400, "请选择一张阅读环境照片，或提供云存储签名链接")
     sanitized, _, _, _ = photos.sanitize_photo(data)
-    return reading.attach_context_photo(conn, request.app.state.settings, session_id, sanitized, cloud_path=cloud_path)
+    return reading.attach_context_photo(conn, request.app.state.settings, session_id, sanitized, cloud_path=cloud_path, owner_id=user["id"] if user else LOCAL_ADMIN["id"])
 
 
 @app.get("/api/reading-sessions/{session_id}/context-photos/{photo_id}/file")
@@ -257,7 +274,7 @@ def create_location_attempt(
         data = photos.fetch_signed_photo(photo_url)
     else:
         raise HTTPException(400, "请上传照片文件或提供云存储签名链接")
-    return photos.create_location_attempt(conn, settings, book_id, data, cloud_path=cloud_path)
+    return photos.create_location_attempt(conn, settings, book_id, data, cloud_path=cloud_path, owner_id=user["id"] if user else LOCAL_ADMIN["id"])
 
 
 @app.post("/api/location-attempts/{attempt_id}/confirm")

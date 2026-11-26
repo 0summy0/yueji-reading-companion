@@ -1,5 +1,18 @@
 # 变更记录
 
+## 未发布 · 工程基线与照片隔离补强
+
+- 新增 MIT `LICENSE`；中文产品需求文档从根目录 `requirements.txt` 迁移到 `docs/PRD.md`，不再被误认为 pip 依赖清单。
+- 本地照片文件按真实账号 ID 分目录保存，不再由所有账号共用 `photos/u_local/`；纯本地无鉴权模式保持原路径，数据库业务行仍遵循“每用户一库、库内统一 `u_local`”设计。照片归属标识拒绝路径分隔、穿越与超长输入。
+- 全站响应新增 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`；非 API 页面新增 CSP（允许云 SDK 所需 HTTPS/WSS 连接、云图片与内联样式），API JSON 不附加页面 CSP。
+- 新增 Ruff（`pyproject.toml`）与 ESLint（typescript-eslint、react-hooks）配置，以及 `pnpm lint:backend` / `pnpm lint:frontend`；CI 后端与前端均新增 lint 步骤。清理存量未使用导入、未使用变量与测试文件 import 顺序问题。
+- 新增 Dependabot：每周检查后端 pip、前端与根 npm、GitHub Actions 依赖更新。
+
+### 验证
+
+- 后端 pytest：121 passed（新增 8 项安全响应头与照片归属隔离回归测试）；Ruff 全部通过。
+- 前端 Vitest：21 passed；ESLint 0 错误；TypeScript 与 Vite 生产构建 PASS。
+
 ## 0.7.0 · 并发、性能与工程化加固（2026-11-23）
 
 - 阅读会话、笔记、书格拉底开局在并发重试触发唯一约束时回读原结果；相同请求不再因竞态返回 500，也不重复产生记录。

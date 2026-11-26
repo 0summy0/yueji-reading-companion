@@ -40,7 +40,7 @@ py -3 scripts/install.py        # Windows 常规环境
 python3 scripts/install.py      # macOS/Linux
 ```
 
-本机没有 npm 时，可显式设置 `PNPM` 环境变量后执行安装脚本；根目录脚本不依赖 npm 递归调用。后端开发安装使用 `backend/requirements.txt`，Docker 与 CI 使用已验证的 `backend/requirements-lock.txt`；根目录 `requirements.txt` 是中文产品需求文档，不是 pip 依赖清单。
+本机没有 npm 时，可显式设置 `PNPM` 环境变量后执行安装脚本；根目录脚本不依赖 npm 递归调用。后端开发安装使用 `backend/requirements.txt`，Docker 与 CI 使用已验证的 `backend/requirements-lock.txt`；中文产品需求文档位于 `docs/PRD.md`，不是 pip 依赖清单。
 
 ### 安全默认：邀请制登录
 
@@ -98,6 +98,8 @@ YUEJI_AUTH_REQUIRED=false pnpm dev
 pnpm test          # 后端 pytest + 前端 Vitest
 pnpm build         # TypeScript + Vite 生产构建
 pnpm test:e2e      # 自动启动前后端，用本机 Edge 无头运行
+pnpm lint:backend  # Ruff 静态检查（开发依赖见 backend/requirements.txt）
+pnpm lint:frontend # ESLint + typescript-eslint + react-hooks
 ```
 
 当前后端回归包含真实 HTTP 请求格式、图片 payload、SSRF、密文不回显、探针真值不泄露、错误分类、照片确认事务、证据引用校验、双用户隔离、邀请码并发、CSRF、生产启动校验等。
@@ -140,6 +142,7 @@ Cloud Service 已接入：邮箱 OTP 云端身份、书房云备份、照片直�
 - 问答先过滤当前用户与已读范围，再检索；模型引用不存在即拒绝展示。
 - API Key 由后端 Fernet 加密保存；响应、日志和 422 错误不回显 Key。
 - 登录注册与敏感任务限流持久化到 auth SQLite，多进程共享且重启不失效；仅对可信代理解析 `X-Forwarded-For`。
+- 本地照片文件按真实账号 ID 分目录隔离保存（纯本地模式仍使用 `u_local`）；数据库业务行保持“每用户一库、库内统一 owner”的既有设计。
 - 自定义模型端点只允许管理员配置的主机清单，校验 HTTPS、443、DNS 公网地址，禁止重定向。
 - 云端签名照片 URL 只允许公网 HTTPS 域名，禁止重定向；流式下载同时限制声明大小与实际累计字节。
 - 数据库迁移按版本整体事务提交；失败时表结构和版本记录一并回滚，修复后可重试。
@@ -159,4 +162,9 @@ Cloud Service 已接入：邮箱 OTP 云端身份、书房云备份、照片直�
 - `frontend/src/components/Journal.tsx`：手账、阅读情境、照片候选确认。
 - `frontend/src/components/AskPage.tsx`：证据式问答。
 - `Dockerfile`、`docker-compose.yml`：通用部署方案。
-- `.github/workflows/ci.yml`：每次 main 推送和 PR 自动运行后端测试、前端测试、生产构建与 Docker 镜像构建。
+- `.github/workflows/ci.yml`：每次 main 推送和 PR 自动运行 Ruff、ESLint、后端测试、前端测试、生产构建与 Docker 镜像构建。
+- `.github/dependabot.yml`：每周检查后端 pip、前端/根 npm 与 GitHub Actions 依赖更新。
+
+## 9. 许可证
+
+本项目使用 MIT License，见 [LICENSE](LICENSE)。产品需求文档见 [docs/PRD.md](docs/PRD.md)。

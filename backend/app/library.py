@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import sqlite3
 from typing import Any
 from uuid import uuid4
@@ -14,6 +15,14 @@ from .importer import ParsedBook, parse_book
 
 LOCAL_USER = "u_local"
 PARSER_VERSION = "safe-spine-v1"
+_OWNER_ID_RE = re.compile(r"[a-zA-Z0-9_-]{1,80}")
+
+
+def photo_owner_dir(settings: Any, owner_id: str) -> Path:
+    """本地照片按真实账号 ID 物理隔离；库内业务行的 user_id 仍统一为 u_local。"""
+    if not _OWNER_ID_RE.fullmatch(owner_id):
+        raise HTTPException(400, "照片归属用户标识无效")
+    return settings.photo_dir / owner_id
 
 
 def utcnow() -> str:
@@ -204,7 +213,7 @@ def book_detail(conn: sqlite3.Connection, book_id: str) -> dict[str, Any]:
 
 def update_book_title(conn: sqlite3.Connection, book_id: str, title: str) -> dict[str, Any]:
     """Update only the shelf display title; imported work metadata and content stay unchanged."""
-    book = get_book(conn, book_id)
+    get_book(conn, book_id)
     normalized = title.strip()
     if not normalized or len(normalized) > 200:
         raise HTTPException(400, "书名不能为空且不能超过 200 个字符")
