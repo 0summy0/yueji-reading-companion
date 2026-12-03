@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="阅迹 API",
-    version="0.7.0",
+    version="0.7.1",
     description="真实 BYOK、证据式问答、照片确认与邀请制试用版。",
     lifespan=lifespan,
 )
@@ -356,6 +356,9 @@ def socratic_finish(session_id: str, request: Request, payload: SocraticGenerate
 
 @app.post("/api/ai/connections", status_code=201)
 def create_ai_connection(request: Request, payload: AIConnectionCreate, conn: sqlite3.Connection = Depends(get_db)):
+    # 保存连接会立即触发真实检测（最多三次外部调用），与其他敏感端点一样限流。
+    user = auth.current_user(request)
+    auth.rate_limiter.check(f"ai-connection:{user['id'] if user else 'local'}", 10, 60, settings=request.app.state.settings)
     return ai.create_connection(conn, payload, settings=request.app.state.settings)
 
 
@@ -366,6 +369,8 @@ def ai_connections(conn: sqlite3.Connection = Depends(get_db)):
 
 @app.post("/api/ai/connections/{connection_id}/verify")
 def verify_ai_connection(request: Request, connection_id: str, conn: sqlite3.Connection = Depends(get_db)):
+    user = auth.current_user(request)
+    auth.rate_limiter.check(f"ai-verify:{user['id'] if user else 'local'}", 10, 60, settings=request.app.state.settings)
     return ai.verify_connection(conn, connection_id, settings=request.app.state.settings)
 
 

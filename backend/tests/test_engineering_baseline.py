@@ -127,3 +127,19 @@ def test_failed_register_removes_prepared_user_database(auth_client):
     )
     assert bad_again.status_code == 403
     assert list(settings.user_databases_dir.glob("*.sqlite3")) == kept
+
+
+def test_ai_connection_endpoints_are_rate_limited(client):
+    """创建与检测连接都会触发真实外部调用，必须与其他敏感端点一样限流。"""
+    payload = {"alias": "限流", "provider_type": "mock", "model_id": "mock-reader-v1", "base_url": "mock://local", "scenario": "success"}
+    first = client.post("/api/ai/connections", json=payload)
+    assert first.status_code == 201, first.text
+    connection_id = first.json()["id"]
+
+    creates = [client.post("/api/ai/connections", json={**payload, "alias": f"限流{i}"}).status_code for i in range(10)]
+    assert set(creates[:-1]) == {201}
+    assert creates[-1] == 429
+
+    verifies = [client.post(f"/api/ai/connections/{connection_id}/verify").status_code for _ in range(11)]
+    assert verifies[0] == 200
+    assert verifies[-1] == 429
