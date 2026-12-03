@@ -230,25 +230,30 @@ def register_user(settings: Settings, invite_code: str, username: str, password:
     prepare_user_database(settings, user_id)
     # 测试邀请码同样容忍大小写：可读邀请码（如 YJ-XXXX-XXXX）被手机输入法改成首字母大写后仍应可用。
     test_invite = bool(settings.test_invite_code and settings.test_invite_code.upper() == invite_code.upper())
-    with _auth_db(settings) as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        if not test_invite:
-            # 手机输入法会把首字母自动大写（yj-xxx → Yj-xxx），同时尝试大写变体；邀请码本身足够长，不影响安全强度。
-            candidates = dict.fromkeys([invite_code, invite_code.upper(), invite_code.lower()])
-            invite = conn.execute(
-                "SELECT * FROM auth_invites WHERE code_hash IN ({})".format(",".join("?" * len(candidates))),
-                tuple(_hash_code(item) for item in candidates),
-            ).fetchone()
-            if not invite:
-                raise HTTPException(403, "邀请码无效或已用完")
-            updated = conn.execute(
-                "UPDATE auth_invites SET uses = uses + 1 WHERE code_hash = ? AND uses < max_uses",
-                (invite["code_hash"],),
-            )
-            if updated.rowcount != 1:
-                raise HTTPException(403, "邀请码无效或已用完")
-        account = _insert_user(conn, user_id, username, password, None)
-        conn.commit()
+    try:
+        with _auth_db(settings) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if not test_invite:
+                # 手机输入法会把首字母自动大写（yj-xxx → Yj-xxx），同时尝试大写变体；邀请码本身足够长，不影响安全强度。
+                candidates = dict.fromkeys([invite_code, invite_code.upper(), invite_code.lower()])
+                invite = conn.execute(
+                    "SELECT * FROM auth_invites WHERE code_hash IN ({})".format(",".join("?" * len(candidates))),
+                    tuple(_hash_code(item) for item in candidates),
+                ).fetchone()
+                if not invite:
+                    raise HTTPException(403, "邀请码无效或已用完")
+                updated = conn.execute(
+                    "UPDATE auth_invites SET uses = uses + 1 WHERE code_hash = ? AND uses < max_uses",
+                    (invite["code_hash"],),
+                )
+                if updated.rowcount != 1:
+                    raise HTTPException(403, "邀请码无效或已用完")
+            account = _insert_user(conn, user_id, username, password, None)
+            conn.commit()
+    except Exception:
+        # 注册失败时清掉刚准备的孤儿用户库，避免无效/刷量请求在磁盘上持续累积。
+        db.user_database_path(settings, user_id).unlink(missing_ok=True)
+        raise
     return account
 
 

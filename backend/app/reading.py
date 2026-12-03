@@ -193,7 +193,7 @@ def attach_context_photo(
     return list_context_photos(conn, session_id)[-1]
 
 
-def context_photo_file(conn: sqlite3.Connection, session_id: str, photo_id: str) -> Path:
+def context_photo_file(conn: sqlite3.Connection, session_id: str, photo_id: str, settings: Settings) -> Path:
     row = conn.execute(
         "SELECT local_path FROM reading_context_photos WHERE id = ? AND session_id = ? AND user_id = ?",
         (photo_id, session_id, LOCAL_USER),
@@ -202,7 +202,12 @@ def context_photo_file(conn: sqlite3.Connection, session_id: str, photo_id: str)
         raise HTTPException(404, "阅读情境照片不存在")
     if not row["local_path"]:
         raise HTTPException(404, "照片保存在云端，请使用云端签名链接查看")
-    path = Path(row["local_path"])
+    path = Path(row["local_path"]).resolve()
+    try:
+        # 与 delete_book 同一标准：绝不返回照片根目录之外的路径，即使库内行被意外篡改。
+        path.relative_to(settings.photo_dir.resolve())
+    except ValueError:
+        raise HTTPException(404, "阅读情境照片文件不存在") from None
     if not path.is_file():
         raise HTTPException(404, "阅读情境照片文件不存在")
     return path

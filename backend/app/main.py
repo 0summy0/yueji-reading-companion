@@ -137,7 +137,7 @@ def books(search: str = "", sort: str = "imported", conn: sqlite3.Connection = D
 
 
 @app.post("/api/books/import", status_code=201)
-async def import_book(
+def import_book(
     file: UploadFile = File(...),
     title: str | None = Form(default=None),
     author: str | None = Form(default=None),
@@ -152,7 +152,8 @@ async def import_book(
     }
     if suffix not in allowed or content_type not in allowed[suffix]:
         raise HTTPException(400, "文件扩展名或 MIME 类型不符合 EPUB/TXT 导入要求")
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    # 同步读取 + 解析放在线程池，避免大文件解析阻塞事件循环。
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "文件超过 20 MiB 限制")
     result = library.import_book(conn, data, filename, title, author)
@@ -201,7 +202,7 @@ def create_session(book_id: str, payload: SessionCreate, conn: sqlite3.Connectio
 
 
 @app.post("/api/reading-sessions/{session_id}/context-photos", status_code=201)
-async def attach_context_photo(
+def attach_context_photo(
     session_id: str,
     request: Request,
     file: UploadFile | None = File(default=None),
@@ -211,8 +212,9 @@ async def attach_context_photo(
 ):
     user = auth.current_user(request)
     auth.rate_limiter.check(f"context-photo:{user['id'] if user else 'local'}", 20, 60, settings=request.app.state.settings)
+    # 同步下载/解码放在线程池，避免最长 25s 的云端拉取阻塞事件循环。
     if file is not None:
-        data = await file.read(photos.MAX_PHOTO_BYTES + 1)
+        data = file.file.read(photos.MAX_PHOTO_BYTES + 1)
     elif photo_url:
         data = photos.fetch_signed_photo(photo_url)
     else:
@@ -222,8 +224,11 @@ async def attach_context_photo(
 
 
 @app.get("/api/reading-sessions/{session_id}/context-photos/{photo_id}/file")
-def context_photo_file(session_id: str, photo_id: str, conn: sqlite3.Connection = Depends(get_db)):
-    return FileResponse(reading.context_photo_file(conn, session_id, photo_id), media_type="image/jpeg")
+def context_photo_file(session_id: str, photo_id: str, request: Request, conn: sqlite3.Connection = Depends(get_db)):
+    return FileResponse(
+        reading.context_photo_file(conn, session_id, photo_id, request.app.state.settings),
+        media_type="image/jpeg",
+    )
 
 
 @app.get("/api/books/{book_id}/notes")
